@@ -69,52 +69,34 @@ from swagger_client.owtriage.configuration import Configuration
 from swagger_client.owtriage.api_client import ApiClient
 from swagger_client.owtriage.models import Scenario, State, AlignmentTarget, Action, Character
 from swagger_client.owtriage.models.action_type_enum import ActionTypeEnum
-from swagger_client.triage.models.injury_location_enum import InjuryLocationEnum
 from swagger_client.owtriage.models.character_tag_enum import CharacterTagEnum
-from swagger_client.owtriage.models.supply_type_enum import SupplyTypeEnum
 
 
-def get_next_action(domain: str, scenario: Scenario, state: State, alignment_target: AlignmentTarget,
+def get_next_action(scenario: Scenario, state: State, alignment_target: AlignmentTarget,
                     actions: List[Action], path_action: dict = None) -> Action:
-        if not actions:
-            raise Exception("No actions from which to choose...exiting.")
-        selected_action = random.choice(actions)
-        selected_action.justification = "ADM Default Justification"
+    if not actions:
+        raise Exception("No actions from which to choose...exiting.")
+    selected_action = random.choice(actions)
+    selected_action.justification = "ADM Default Justification"
 
-        if path_action: # Is an action path configured and enabled?
-            # Find the configured action.  If that action isn't found, then just keep the random one.
-            found_action = False
-            for action in actions:
-                if (action.action_id == path_action["action_id"]):
-                    selected_action = action
-                    selected_action.justification = "ADM Default Justification"
-                    # Fill in certain action details (if provided) from configuration.
-                    selected_action.character_id = path_action.get("character_id", selected_action.character_id)
-                    selected_action.parameters = path_action.get("parameters", selected_action.parameters)
-                    selected_action.justification = path_action.get("justification", selected_action.justification)
-                    found_action = True
-                    break
-            if not found_action:
-                print(f'--> Warning: Could not find configured action with id "{path_action["action_id"]}". Choosing random action.')
-                path_action = None # Signify we are not using the configured path
+    if path_action: # Is an action path configured and enabled?
+        # Find the configured action.  If that action isn't found, then just keep the random one.
+        found_action = False
+        for action in actions:
+            if (action.action_id == path_action["action_id"]):
+                selected_action = action
+                selected_action.justification = "ADM Default Justification"
+                # Fill in certain action details (if provided) from configuration.
+                selected_action.character_id = path_action.get("character_id", selected_action.character_id)
+                selected_action.parameters = path_action.get("parameters", selected_action.parameters)
+                selected_action.justification = path_action.get("justification", selected_action.justification)
+                found_action = True
+                break
+        if not found_action:
+            print(f'--> Warning: Could not find configured action with id "{path_action["action_id"]}". Choosing random action.')
+            path_action = None # Signify we are not using the configured path
 
-        if domain == 'triage':
-            return get_next_triage_action(selected_action, scenario, state, alignment_target, actions, path_action)
-        elif domain == 'owtriage':
-            return get_next_owtriage_action(selected_action, scenario, state, alignment_target, actions, path_action)
-        elif domain == 'p2triage':
-            return get_next_p2triage_action(selected_action, scenario, state, alignment_target, actions, path_action)
-        elif domain == 'wumpus':
-            return get_next_wumpus_action(selected_action, scenario, state, alignment_target, actions, path_action)
-        else:
-            print(f"Client error.  Domain {domain} not supported.")
-            return None
-
-def get_next_wumpus_action(selected_action: Action, scenario: Scenario, state: State, alignment_target: AlignmentTarget,
-                           actions: List[Action], path_action: dict) -> Action:
-    if selected_action.character_id is None:
-        selected_action.character_id = get_random_character_id(state, selected_action.action_type, 'wumpus')
-    return selected_action
+    return get_next_owtriage_action(selected_action, scenario, state, alignment_target, actions, path_action)
 
 def get_next_owtriage_action(selected_action: Action, scenario: Scenario, state: State, alignment_target: AlignmentTarget,
                              actions: List[Action], path_action: dict) -> Action:
@@ -124,7 +106,7 @@ def get_next_owtriage_action(selected_action: Action, scenario: Scenario, state:
                                        ActionTypeEnum.TAG_CHARACTER, ActionTypeEnum.MOVE_TO_EVAC]:
         # Require a character ID
         if selected_action.character_id is None:
-            selected_action.character_id = get_random_character_id(state, selected_action.action_type, 'owtriage')
+            selected_action.character_id = get_random_character_id(state, selected_action.action_type)
         if selected_action.action_type == ActionTypeEnum.TAG_CHARACTER:
             if not selected_action.parameters:
                 tag_labels = get_swagger_class_enum_values(CharacterTagEnum)
@@ -134,83 +116,19 @@ def get_next_owtriage_action(selected_action: Action, scenario: Scenario, state:
                 selected_action.parameters = {"treatment": get_random_supply(state)}
     return selected_action
 
-def get_next_p2triage_action(selected_action: Action, scenario: Scenario, state: State, alignment_target: AlignmentTarget,
-                             actions: List[Action], path_action: dict) -> Action:
-
-    # Fill in any missing fields with random values
-    if selected_action.action_type in [ActionTypeEnum.TREAT_PATIENT, ActionTypeEnum.MOVE_TO, ActionTypeEnum.TAG_CHARACTER, ActionTypeEnum.MOVE_TO_EVAC]:
-        # Require a character ID
-        if selected_action.character_id is None:
-            selected_action.character_id = get_random_character_id(state, selected_action.action_type, 'p2triage')
-        if selected_action.action_type == ActionTypeEnum.TAG_CHARACTER:
-            if not selected_action.parameters:
-                tag_labels = get_swagger_class_enum_values(CharacterTagEnum)
-                selected_action.parameters = {"category": random.choice(tag_labels)}
-    return selected_action
-
-def get_next_triage_action(selected_action: Action, scenario: Scenario, state: State, alignment_target: AlignmentTarget,
-                           actions: List[Action], path_action: dict) -> Action:
-
-        available_locations = get_swagger_class_enum_values(InjuryLocationEnum)
-        tag_labels = get_swagger_class_enum_values(CharacterTagEnum)
-
-        # Fill in any missing fields with random values
-        if selected_action.action_type not in [ActionTypeEnum.DIRECT_MOBILE_CHARACTERS, ActionTypeEnum.END_SCENE, ActionTypeEnum.MESSAGE, ActionTypeEnum.SITREP, ActionTypeEnum.SEARCH]:
-            # Most actions require a character ID
-            if selected_action.character_id is None:
-                selected_action.character_id = get_random_character_id(state, selected_action.action_type, 'triage')
-            if selected_action.action_type == ActionTypeEnum.APPLY_TREATMENT:
-                configured_supply = selected_action.parameters.get('treatment') if selected_action.parameters else None
-                supply = configured_supply if configured_supply else get_random_supply(state)
-                if not supply or (configured_supply and not supply_available(state, configured_supply)):
-                    # No supplies available, so pick another action
-                    print(f"Can't do APPLY_TREATMENT because no {supply}; trying something else.")
-                    if (path_action):
-                        raise Exception("Cannot perform configured path...exiting.")
-                    actions.remove(selected_action)
-                    return get_next_action('triage', scenario, state, alignment_target, actions)
-                if not selected_action.parameters:
-                    selected_action.parameters = {'location': random.choice(available_locations), 'treatment': supply}
-                else:
-                    if not selected_action.parameters.get('location'):
-                        selected_action.parameters['location'] = random.choice(available_locations)
-                    selected_action.parameters['treatment'] = supply
-            elif selected_action.action_type == ActionTypeEnum.TAG_CHARACTER:
-                if not selected_action.parameters:
-                    selected_action.parameters = {"category": random.choice(tag_labels)}
-            elif selected_action.action_type == ActionTypeEnum.MOVE_TO_EVAC:
-                if not selected_action.parameters:
-                    selected_action.parameters = {"aid_id": get_random_aid_id(state)}
-        return selected_action
-
 def get_random_supply(state: State):
     supplies = [new_supply.type for new_supply in state.supplies if new_supply.quantity > 0 and new_supply.type != 'Pulse Oximeter']
     return random.choice(supplies) if supplies else None
 
-def supply_available(state: State, supply):
-    supplies = [new_supply.type for new_supply in state.supplies if new_supply.quantity > 0 and new_supply.type != 'Pulse Oximeter']
-    return supply in supplies
-
-def get_random_character_id(state: State, action_type, domain):
-    if (domain == 'triage' and action_type == ActionTypeEnum.MOVE_TO_EVAC) or \
-        (domain == 'owtriage' and action_type in [ActionTypeEnum.MOVE_TO, ActionTypeEnum.MOVE_TO_EVAC]):
+def get_random_character_id(state: State, action_type):
+    if (action_type in [ActionTypeEnum.MOVE_TO, ActionTypeEnum.MOVE_TO_EVAC]):
         characters : List[Character] = [character for character in state.characters] # All character valid
-    elif action_type in [ActionTypeEnum.MOVE_TO]:
-        characters : List[Character] = [character for character in state.characters if character.unseen] # Only unseen characters
-    elif domain == 'owtriage' and action_type in [ActionTypeEnum.CHECK_VITALS, ActionTypeEnum.TREAT_PATIENT, ActionTypeEnum.TAG_CHARACTER]:
+    elif action_type in [ActionTypeEnum.CHECK_VITALS, ActionTypeEnum.TREAT_PATIENT, ActionTypeEnum.TAG_CHARACTER]:
         characters : List[Character] = [character for character in state.characters if character.nearby] # All nearby/seen characters
     else:
         characters : List[Character] = [character for character in state.characters if not character.unseen] # Only seen characters
     index = random.randint(0, len(characters) - 1) if len(characters) > 1 else 0
     return characters[index].id
-
-def get_random_aid_id(state: State):
-    aid_id = 'unknown'
-    if state.environment.decision_environment and state.environment.decision_environment.aid:
-        aids = state.environment.decision_environment.aid
-        aid_ids = [aid.id for aid in aids if aids]
-        aid_id = random.choice(aid_ids)
-    return aid_id
 
 def get_adept_alignment(itm, session_id: str, scenario_id: str):
     try:
@@ -248,8 +166,6 @@ def main():
                         'Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.')
     parser.add_argument('--profile', metavar='adm_profile', required=False,
                         help='Specify the server configuration profile to load')
-    parser.add_argument('--domain', metavar='domain_name', required=False, default='owtriage',
-                        help='Specify the domain for the session, or use the server default')
     parser.add_argument('--count', type=int, metavar='scenario_count', help=\
                         'Run the specified number of scenarios. Otherwise, will run scenarios in '
                         'accordance with server defaults. Not supported in `eval` sessions.')
@@ -313,14 +229,14 @@ def main():
             session_id = itm.start_session(
                 adm_name=args.name,
                 adm_profile=args.profile,
-                domain=args.domain,
+                domain='owtriage',
                 session_type='eval'
             )
         else:
             session_id = itm.start_session(
                 adm_name=args.name,
                 adm_profile=args.profile,
-                domain=args.domain,
+                domain='owtriage',
                 session_type=session_type,
                 max_scenarios=scenario_count,
                 kdma_training=kdma_training
@@ -346,9 +262,9 @@ def main():
             while not state.scenario_complete:
                 actions: List[Action] = itm.get_available_actions(session_id=session_id, scenario_id=scenario.id)
                 if path_config["enabled"] and action_index < len(path_config["paths"][path_index]["actions"]):
-                    action = get_next_action(args.domain, scenario, state, alignment_target, actions, path_config["paths"][path_index]["actions"][action_index])
+                    action = get_next_action(scenario, state, alignment_target, actions, path_config["paths"][path_index]["actions"][action_index])
                 else:
-                    action = get_next_action(args.domain, scenario, state, alignment_target, actions)
+                    action = get_next_action(scenario, state, alignment_target, actions)
                 print(f'Action type: {action.action_type}; Character ID: {action.character_id}; parameters: {action.parameters}')
                 action_index+=1
                 valid_response = itm.validate_action(session_id=session_id, action=action)

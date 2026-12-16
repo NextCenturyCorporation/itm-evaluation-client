@@ -19,8 +19,6 @@ def domainSwaggerFile = "domain_swagger.yaml"
 def domain = "owtriage" // Default domain
 def testDirectory = "test"
 def docsDirectory = "docs"
-def readmeDest = "${projectDir}"
-def apiFilename = "itm_ta2_eval_api.py"
 
 task swaggerClean(type: Delete) {
     doFirst {
@@ -78,8 +76,7 @@ openApiGenerate {
 //    enablePostProcessFile = false
 }
 
-task postGeneration() {
-    mustRunAfter "openApiGenerate"
+task postGeneration(dependsOn: 'openApiGenerate') {
     doLast() {
         // Copy generated tests into domain-specific location
         copy {
@@ -101,7 +98,7 @@ task postGeneration() {
 
         copy {
              from "${generatedApiDirectory}/README.md"
-             into readmeDest
+             into "${outputDirectory}/${domain}"
              rename { String filename ->
                 "README-API.md"
              } 
