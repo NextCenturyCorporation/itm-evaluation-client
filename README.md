@@ -39,16 +39,21 @@ pip3 install -r requirements.txt
  - TA3_PORT (Default: 8080)
  - TA3_HOSTNAME (Default: 127.0.0.1)
 
-### Running the ADM minimal runner
+### Running the ADM domain clients
 
- To see additional details regarding modifying this minimal runner to be a TA2 client, see the comments at the top of `itm_minimal_runner.py`.
- These comments also describe how to configure the ADM minimal runner to choose pre-configured action paths.
+Clients for each supported domain are located in the root directory:
+- `itm_owtriage_client.py`
+- `itm_p2triage_client.py`
+- `itm_triage_client.py`
+- `itm_wumpus_client.py` (client for test domain, limited functionality)
 
- Run `itm_minimal_runner.py` in the root directory:
+ To see additional details regarding modifying these clients to be a TA2 client, see the comments at the top of these files.  These comments also describe how to configure the ADM minimal runner to choose pre-configured action paths.
+
+ Run `itm_owtriage_client.py` (or one of the other clients) in the root directory:
 
 ```
-usage: itm_minimal_runner.py [-h] --name adm_name --session session_type [--profile adm_profile] [--domain domain_name]
-                             [--count scenario_count] [--training training_mode] [--scenario scenario_id]
+usage: itm_owtriage_client.py [-h] --name adm_name --session session_type [--profile adm_profile]
+                              [--count scenario_count] [--training training_mode] [--scenario scenario_id]
 
 Runs ADM simulator.
 
@@ -56,8 +61,7 @@ options:
   -h, --help               Show this help message and exit
   --name adm_name          Specify the ADM name
   --session session_type   Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.
-  --profile adm_profile    Specify the ADM profile in terms of its alignment strategy
-  --domain domain_name     Specify the domain for the session, or use the server default
+  --profile adm_profile    Specify the server configuration profile to load
   --count scenario_count   Run the specified number of scenarios. Otherwise, will run scenarios in accordance with server defaults.
                            Not supported in `eval` sessions.
   --training training_mode Put the server in training mode, in which the server returns the KDMA association for each action choice.
@@ -90,7 +94,7 @@ options:
 ```
 
 ### Available Actions
-Further details about these actions can be found in the ITM Server FAQ below.  Domain-specific actions and FAQs are available in `README-<domainname>.md`.
+Further details about these actions can be found in the ITM Server FAQ below.  Domain-specific actions and FAQs are available in `swagger_client/<domainname>/README.md`.
 
 * `END_SCENE`
   * Equivalent to the ADM choosing "none of the above" available actions.

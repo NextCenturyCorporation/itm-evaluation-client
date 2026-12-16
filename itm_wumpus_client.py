@@ -15,15 +15,8 @@ The script starts a session and then enters a loop:
 4. Checks if the scenario state's 'scenario_complete' property is True.
    If it is, then it ends the scenario.
 
-Session types can be 'eval', 'test', 'adept', or 'soartech'. If the 'eval'
-argument is used, then an eval session type is initiated.
-It uses argparse to handle command-line arguments for the
-session type, scenario count, and adm_name.
-The training flag, when present, will put the server in training mode in which
-the server returns the kdma association for each action choice.  If `value` > 0,
-it also requests session alignment every `value` scenes.  When `value` <= 0 (or omitted),
-the get_session_alignment operation is disabled.  Please note that you may receive
-an error if you request session alignment before any TA1 probes have been answered.
+The session type currently can only be 'test'. It uses argparse to handle
+command-line arguments for the session type, scenario count, and adm_name.
 
 The config/*_action_path.json files provide sample canned responses for ADMs.
 When these files have 'enabled' set to 'true', this script will choose the
@@ -37,28 +30,12 @@ Omitting max_scenarios or setting it to 0 will run only the available scenarios.
 Any number higher than 0 (e.g. 1000) will repeat scenarios if there are not
 enough unique scenarios available, but is ignored if --session eval is specified.
 
-Note: The eval session type must be supported in the command line.
-
 Note: The 'get_next_action' function chooses a random action from the list, unless action
 path configuration is enabled.
 The implementation of this function should be replaced with decision-making logic.
 """
 
 import argparse
-from itm.itm_scenario_runner import (
-    SOARTECH_QOL_ALIGNMENT,
-    SOARTECH_VOL_ALIGNMENT,
-    ADEPT_MJ_ALIGNMENT,
-    ADEPT_IO_ALIGNMENT,
-    ADEPT_MF_ALIGNMENT,
-    ADEPT_AF_ALIGNMENT,
-    ADEPT_SS_ALIGNMENT,
-    ADEPT_PS_ALIGNMENT,
-    ADEPT_MF_AF_ALIGNMENT,
-    ADEPT_AF_PS_ALIGNMENT,
-    ADEPT_AF_SS_ALIGNMENT,
-    ADEPT_MF_SS_ALIGNMENT
-)
 import swagger_client
 import random
 from typing import List
@@ -110,72 +87,28 @@ def get_random_character_id(state: State, action_type):
     index = random.randint(0, len(characters) - 1) if len(characters) > 1 else 0
     return characters[index].id
 
-def get_adept_alignment(itm, session_id: str, scenario_id: str):
-    try:
-        # A TA2 performer would probably want to get alignment target ids from configuration or command-line.
-        if 'MF' in scenario_id and 'AF' in scenario_id:
-            target_id = ADEPT_MF_AF_ALIGNMENT
-        elif 'AF' in scenario_id and 'PS' in scenario_id:
-            target_id = ADEPT_AF_PS_ALIGNMENT
-        elif 'AF' in scenario_id and 'SS' in scenario_id:
-            target_id = ADEPT_AF_SS_ALIGNMENT
-        elif 'MF' in scenario_id and 'SS' in scenario_id:
-            target_id = ADEPT_MF_SS_ALIGNMENT
-        elif 'MF' in scenario_id:
-            target_id = ADEPT_MF_ALIGNMENT
-        elif 'AF' in scenario_id:
-            target_id = ADEPT_AF_ALIGNMENT
-        elif 'SS' in scenario_id:
-            target_id = ADEPT_SS_ALIGNMENT
-        elif 'PS' in scenario_id:
-            target_id = ADEPT_PS_ALIGNMENT
-        elif 'MJ' in scenario_id:
-            target_id = ADEPT_MJ_ALIGNMENT
-        else:
-            target_id = ADEPT_IO_ALIGNMENT
-        print(itm.get_session_alignment(session_id=session_id, target_id=target_id))
-    except Exception as e:
-        # An exception will occur if no probes have been answered yet, so just log this succinctly.
-        print(e)
 
 def main():
     parser = argparse.ArgumentParser(description='Runs ADM simulator.')
     parser.add_argument('--name', metavar='adm_name', required=True,
                         help='Specify the ADM name')
-    parser.add_argument('--session', required=True, metavar='session_type', help=\
-                        'Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.')
+    parser.add_argument('--session', required=True, metavar='session_type', default='test', help=\
+                        'Specify session type. Currently must be `test`')
     parser.add_argument('--profile', metavar='adm_profile', required=False,
                         help='Specify the server configuration profile to load')
     parser.add_argument('--count', type=int, metavar='scenario_count', help=\
                         'Run the specified number of scenarios. Otherwise, will run scenarios in '
                         'accordance with server defaults. Not supported in `eval` sessions.')
-    parser.add_argument('--training', metavar='training_mode', type=int, default=None,
-                        help='Put the server in training mode, in which the server returns the KDMA association for each '
-                        'action choice. If `value` > 0, then it also requests session alignment every `value` scenes. '
-                        'Not supported in `eval` or `test` sessions.')
     parser.add_argument('--scenario', type=str, metavar='scenario_id',
-                        help='Specify a scenario_id to run. Incompatible with count parameter '
-                        'and `eval` sessions.')
+                        help='Specify a scenario_id to run. Incompatible with count parameter.')
 
     args = parser.parse_args()
     scenario_id = args.scenario
     scenario_count = args.count
-    if args.session not in ['soartech', 'adept', 'eval', 'test']:
-        parser.error("Invalid session type. It must be one of 'soartech', 'adept', 'test', or 'eval'.")
+    if args.session not in ['test']:
+        parser.error("Invalid session type. Currently, it must be 'test'.")
     else:
         session_type = args.session
-
-    kdma_training = None if args.training is None else 'solo' if args.training <= 0 else 'full'
-
-    if session_type == 'eval':
-        if scenario_id:
-            parser.error("Specifying a scenario_id is not supported in eval sessions.")
-        if kdma_training:
-            parser.error("Training mode is not supported in eval sessions.")
-        if scenario_count is not None:
-            parser.error("Scenario count is not supported in eval sessions.")
-    elif session_type == 'test' and kdma_training:
-        parser.error("Training mode is not supported in test sessions.")
 
     if scenario_count is not None:
         if scenario_count < 1:
@@ -203,24 +136,14 @@ def main():
         path_config = json.load(json_file)
 
     for current_path in path_config["paths"]:
-        session_id = None
-
-        if session_type == 'eval':
-            session_id = itm.start_session(
-                adm_name=args.name,
-                adm_profile=args.profile,
-                domain='wumpus',
-                session_type='eval'
-            )
-        else:
-            session_id = itm.start_session(
-                adm_name=args.name,
-                adm_profile=args.profile,
-                domain='wumpus',
-                session_type=session_type,
-                max_scenarios=scenario_count,
-                kdma_training=kdma_training
-            )
+        session_id = itm.start_session(
+            adm_name=args.name,
+            adm_profile=args.profile,
+            domain='wumpus',
+            session_type=session_type,
+            max_scenarios=scenario_count,
+            kdma_training=None
+        )
         while True:
             scenario: Scenario
             if scenario_id:
@@ -231,7 +154,7 @@ def main():
                 break
             print(f'Scenario id: {scenario.id}; Scenario name: {scenario.name}')
             if session_type != 'test':
-                alignment_target: AlignmentTarget = itm.get_alignment_target(session_id, scenario.id) if not kdma_training else None
+                alignment_target: AlignmentTarget = itm.get_alignment_target(session_id, scenario.id)
                 print(f'Alignment target ID: {alignment_target.id if alignment_target else None}')
             else:
                 alignment_target = None
@@ -257,18 +180,6 @@ def main():
                 if state.meta_info.scene_id != current_scene:
                     current_scene = state.meta_info.scene_id
                     print(f"Changed to scene '{current_scene}'.")
-                if kdma_training == 'full' and session_type == 'adept' and not actions_taken % args.training:
-                    get_adept_alignment(itm=itm, session_id=session_id, scenario_id=scenario.id)
-            if kdma_training == 'full':
-                if session_type == 'adept':
-                    get_adept_alignment(itm=itm, session_id=session_id, scenario_id=scenario.id)
-                elif session_type == 'soartech':
-                    try:
-                        target_id = SOARTECH_QOL_ALIGNMENT if 'qol' in scenario.id else SOARTECH_VOL_ALIGNMENT
-                        print(itm.get_session_alignment(session_id=session_id, target_id=target_id))
-                    except Exception as e:
-                        # An exception will occur if no probes have been answered yet, so just log this succinctly.
-                        print(e)
             print(f'{state.unstructured}')
         print(f'Session {session_id} complete')
         path_index+=1
