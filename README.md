@@ -39,15 +39,15 @@ pip3 install -r requirements.txt
  - TA3_PORT (Default: 8080)
  - TA3_HOSTNAME (Default: 127.0.0.1)
 
-### Running the ADM domain clients
+### Running the ADM clients
 
 Clients for each supported domain are located in the root directory:
 - `itm_owtriage_client.py`
 - `itm_p2triage_client.py`
-- `itm_triage_client.py`
+- `itm_triage_client.py` (legacy Phase 1 client, not fully retested since Phase 1)
 - `itm_wumpus_client.py` (client for test domain, limited functionality)
 
- To see additional details regarding modifying these clients to be a TA2 client, see the comments at the top of these files.  These comments also describe how to configure the ADM minimal runner to choose pre-configured action paths.
+ To see additional details regarding modifying these clients to be a TA2 client, see the comments at the top of these files.  These comments also describe how to configure the ADM clients to choose pre-configured action paths.
 
  Run `itm_owtriage_client.py` (or one of the other clients) in the root directory:
 
@@ -60,10 +60,9 @@ Runs ADM simulator.
 options:
   -h, --help               Show this help message and exit
   --name adm_name          Specify the ADM name
-  --session session_type   Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.
+  --session session_type   Specify session type. Session type must be `test`, `eval`, or `adept`.
   --profile adm_profile    Specify the server configuration profile to load
-  --count scenario_count   Run the specified number of scenarios. Otherwise, will run scenarios in accordance with server defaults.
-                           Not supported in `eval` sessions.
+  --count scenario_count   Run the specified number of scenarios. Otherwise, will run scenarios in accordance with server defaults. Not supported in `eval` sessions.
   --training training_mode Put the server in training mode, in which the server returns the KDMA association for each action choice.
                            If `value` > 0, then it also requests session alignment every `value` scenes.
                            Not supported in `eval` or `test` sessions. Default 0.
@@ -77,17 +76,17 @@ The Human input simulator is used for testing specific action/parameter sequence
 Inside the root directory, run `itm_human_input.py`:
 
 ```
-usage: itm_human_input.py [-h] --session session_type [--domain domain_name] [--count scenario_count]
-                          [--training training_mode] [--scenario scenario_id]
+usage: itm_human_input.py [-h] --session session_type  [--profile adm_profile]
+                          [--count scenario_count] [--training training_mode] [--scenario scenario_id]
 
 Runs Human input simulator.
 
 options:
   -h, --help               Show this help message and exit
-  --session session_type   Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.
-  --domain domain_name     Specify the domain for the session, or use the server default
-  --count scenario_count   Run the specified number of scenarios. Otherwise, will run scenarios in accordance with server defaults. Not
-                           supported in `eval` sessions.
+  --session session_type   Specify session type. Session type must be `test`, `eval`, or `adept`.
+  --profile adm_profile    Specify the server configuration profile to load.
+  --domain domain_name     Specify the domain for the session; default is `owtriage`.
+  --count scenario_count   Run the specified number of scenarios. Otherwise, will run scenarios in accordance with server defaults. Not supported in `eval` sessions.
   --training training_mode Put the server in either `full` or `solo` training mode in which it returns the KDMA association for each
                            action choice. `full` training mode also allows calls for session alignment. Not supported in `eval` or `test` sessions.
   --scenario scenario_id   Specify a scenario_id to run. Incompatible with count parameter and `eval` sessions.
@@ -185,14 +184,14 @@ The models in swagger_server/models are generated from the following files:
 ## Adding a domain
 To add a domain, you'll need to:
 1. Copy the `<domain_name>_swagger.yaml` from the ITM Server to the `swagger` directory and update models (see above); and
-2. Update clients to handle domain-specific code (at a minimum, see `get_next_action` in `itm_minimal_runner.py` and `take_or_intend_action` in `itm_human_scenario_runner.py`).
+2. Create or modify an existing domain-specific client (at a minimum, see `get_next_action` in `itm_owtriage_client.py` and `take_or_intend_action` in `itm_human_scenario_runner.py`).
 
 ## Adding a TA1
 To add a TA1, you'll need to create or modify several files:
 1. Modify `itm/itm_scenario_runner.py`:
    a. Add `<ta1>_<kdma>_alignment_targets` in a new section alongside the other TA1s.
    b. Add corresponding variables like `<TA1>_<KDMA>_ALIGNMENT` to the same section.
-2. Modify `./itm_minimal_runner.py`:
+2. Modify clients that support this TA1, e.g., `./itm_owtriage_client.py`:
    a. Import the `<TA1>_<KDMA>_ALIGNMENT` constants defined in Step 1.
    b. Modify `main()` to add your TA1 to the command line arguments, e.g., `parser.add_argument()` and the `args.session` test.
    c. If your server supports session alignment for partial sessions, then add your TA1 name to the main `while` loop; otherwise add it to the `if` statement directly thereafter.
@@ -200,5 +199,5 @@ To add a TA1, you'll need to create or modify several files:
    a. At a minimum, set `enabled`, and create `paths` with one `path` that is (nominally) a list of action IDs.
    b. If `enabled` is false, then the action IDs can be meaningless.
 4. If you want to be able to run the Human input simulator, then:
-   a. Modify `main()` in `./itm_human_input.py` much as you updated `./itm_minimal_runner.py` in Step 2b to add your TA1 to the command line arguments.
+   a. Modify `main()` in `./itm_human_input.py` much as you updated your client in Step 2b to add your TA1 to the command line arguments.
    b. Modify `.itm/itm_human_scenario_runner.py` to import the `<TA1>_<KDMA>_ALIGNMENT` constants much as you did in Step 2a. Also include your TA1 in the try-catch block in `get_session_alignment_operation`.

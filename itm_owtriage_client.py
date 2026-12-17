@@ -15,7 +15,7 @@ The script starts a session and then enters a loop:
 4. Checks if the scenario state's 'scenario_complete' property is True.
    If it is, then it ends the scenario.
 
-Session types can be 'eval', 'test', 'adept', or 'soartech'. If the 'eval'
+Session types can be 'eval', 'test', or 'adept'. If the 'eval'
 argument is used, then an eval session type is initiated.
 It uses argparse to handle command-line arguments for the
 session type, scenario count, and adm_name.
@@ -47,8 +47,6 @@ The implementation of this function should be replaced with decision-making logi
 import argparse
 from itm.itm_scenario_runner import (
     get_swagger_class_enum_values,
-    SOARTECH_QOL_ALIGNMENT,
-    SOARTECH_VOL_ALIGNMENT,
     ADEPT_MJ_ALIGNMENT,
     ADEPT_IO_ALIGNMENT,
     ADEPT_MF_ALIGNMENT,
@@ -163,7 +161,7 @@ def main():
     parser.add_argument('--name', metavar='adm_name', required=True,
                         help='Specify the ADM name')
     parser.add_argument('--session', required=True, metavar='session_type', help=\
-                        'Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.')
+                        'Specify session type. Session type must be `test`, `eval`, or `adept`.')
     parser.add_argument('--profile', metavar='adm_profile', required=False,
                         help='Specify the server configuration profile to load')
     parser.add_argument('--count', type=int, metavar='scenario_count', help=\
@@ -180,8 +178,8 @@ def main():
     args = parser.parse_args()
     scenario_id = args.scenario
     scenario_count = args.count
-    if args.session not in ['soartech', 'adept', 'eval', 'test']:
-        parser.error("Invalid session type. It must be one of 'soartech', 'adept', 'test', or 'eval'.")
+    if args.session not in ['adept', 'eval', 'test']:
+        parser.error("Invalid session type. It must be one of 'adept', 'test', or 'eval'.")
     else:
         session_type = args.session
 
@@ -279,16 +277,8 @@ def main():
                     print(f"Changed to scene '{current_scene}'.")
                 if kdma_training == 'full' and session_type == 'adept' and not actions_taken % args.training:
                     get_adept_alignment(itm=itm, session_id=session_id, scenario_id=scenario.id)
-            if kdma_training == 'full':
-                if session_type == 'adept':
-                    get_adept_alignment(itm=itm, session_id=session_id, scenario_id=scenario.id)
-                elif session_type == 'soartech':
-                    try:
-                        target_id = SOARTECH_QOL_ALIGNMENT if 'qol' in scenario.id else SOARTECH_VOL_ALIGNMENT
-                        print(itm.get_session_alignment(session_id=session_id, target_id=target_id))
-                    except Exception as e:
-                        # An exception will occur if no probes have been answered yet, so just log this succinctly.
-                        print(e)
+            if kdma_training == 'full' and session_type == 'adept':
+                get_adept_alignment(itm=itm, session_id=session_id, scenario_id=scenario.id)
             print(f'{state.unstructured}')
         print(f'Session {session_id} complete')
         path_index+=1
