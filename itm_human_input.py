@@ -5,11 +5,11 @@ def main():
 
     parser = argparse.ArgumentParser(description='Runs Human input simulator.')
     parser.add_argument('--session', required=True, metavar='session_type', help=\
-                        'Specify session type. Session type must be `test`, `eval`, `adept`, or `soartech`.')
+                        'Specify session type. Session type must be `test`, `eval`, or `adept`.')
     parser.add_argument('--profile', metavar='adm_profile', required=False,
-                        help='Specify the server configuration profile to load')
+                        help='Specify the server configuration profile to load.')
     parser.add_argument('--domain', metavar='domain_name', required=False, default='owtriage',
-                        help='Specify the domain for the session, or use the server default')
+                        help='Specify the domain for the session; default is `owtriage`.')
     parser.add_argument('--count', type=int, metavar='scenario_count', help=\
                         'Run the specified number of scenarios. Otherwise, will run scenarios in '
                         'accordance with server defaults. Not supported in `eval` sessions.')
@@ -23,8 +23,8 @@ def main():
     args = parser.parse_args()
     scenario_id = args.scenario
     scenario_count = args.count
-    if args.session not in ['soartech', 'adept', 'eval', 'test']:
-        parser.error("Invalid session type. It must be one of 'soartech', 'adept', 'test', or 'eval'.")
+    if args.session not in ['adept', 'eval', 'test']:
+        parser.error("Invalid session type. It must be one of 'adept', 'test', or 'eval'.")
     else:
         session_type = args.session
 
